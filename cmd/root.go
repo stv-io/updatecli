@@ -71,6 +71,9 @@ func init() {
 	logrus.SetOutput(os.Stdout)
 
 	rootCmd.PersistentPostRun = func(cmd *cobra.Command, args []string) {
+		if skipVersionCheck(cmd) {
+			return
+		}
 		err := engine.CheckLatestPublishedVersion()
 		if err != nil {
 			logrus.Debugf("Unable to check for the latest version of updatecli: %v", err)
@@ -115,6 +118,40 @@ func init() {
 		docsCmd,
 		manCmd,
 		jsonschemaCmd)
+}
+
+// skipVersionCheck reports whether the "new release available" version check
+// must be skipped for the command being run.
+//
+// The banner is emitted via logrus to stdout, so it must never run for commands
+// whose stdout is machine-consumed: it would otherwise be captured into the
+// generated artifact (e.g. a shell completion script, breaking the user's
+// shell). It is also skipped when explicitly disabled through the
+// UPDATECLI_DISABLE_VERSION_CHECK environment variable.
+func skipVersionCheck(cmd *cobra.Command) bool {
+	if getEnvBoolOrDefault(DisableVersionCheckEnvVar, false) {
+		return true
+	}
+
+	// Output-generating commands (and cobra's hidden runtime-completion
+	// commands) write structured output to stdout that must stay free of the
+	// informational banner.
+	skipCommands := map[string]bool{
+		"completion":                    true, // `updatecli completion <shell>` script generation
+		cobra.ShellCompRequestCmd:       true, // hidden `__complete` (runtime TAB completion)
+		cobra.ShellCompNoDescRequestCmd: true, // hidden `__completeNoDesc`
+		"docs":                          true,
+		"man":                           true,
+		"jsonschema":                    true,
+	}
+
+	for c := cmd; c != nil; c = c.Parent() {
+		if skipCommands[c.Name()] {
+			return true
+		}
+	}
+
+	return false
 }
 
 func run(command string) error {

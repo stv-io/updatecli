@@ -10,6 +10,11 @@ import (
 
 const DisableChangelogEnvVar = "UPDATECLI_DISABLE_CHANGELOG"
 
+// DisableVersionCheckEnvVar, when set to a truthy value, disables the check for
+// a newer published version of Updatecli (and its associated banner). Useful in
+// CI and for packagers generating shell completions or documentation.
+const DisableVersionCheckEnvVar = "UPDATECLI_DISABLE_VERSION_CHECK"
+
 // getEnvBoolOrDefault reads a boolean environment variable.
 // It returns defaultValue when the variable is unset or invalid.
 func getEnvBoolOrDefault(envVar string, defaultValue bool) bool {
